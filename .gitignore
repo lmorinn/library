@@ -1,1 +1,4 @@
 .DS_Store
+.verify-helper/cache/
+.verify-helper/timestamps.json
+.log-*.txt

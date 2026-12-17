@@ -1,0 +1,43 @@
+name: history-generation
+run-name: ${{ github.workflow }} (${{ github.ref_name }})
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: history-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gen-history:
+    runs-on: ${{ vars.RUNNER_IMAGE }}
+
+    steps:
+    - name: Git checkout
+      uses: actions/checkout@v3
+      with:
+        fetch-depth: 0
+
+    - name: Git pull
+      run: git pull origin ${GITHUB_REF_NAME}
+
+    - name: Generate HISTORY.md and update @date / @commit
+      run: python3 .github/scripts/gen_history.py > HISTORY.md
+
+    - name: Push history
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        git remote set-url origin https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}
+
+        git config --global user.name "GitHub"
+        git config --global user.email "noreply@github.com"
+        git add HISTORY.md src
+
+        if (git diff --cached --shortstat | grep '[0-9]'); then
+          git commit -m "[auto-history] update HISTORY.md for ${GITHUB_SHA}"
+          git push origin HEAD:${GITHUB_REF}
+        else
+          echo "No updated history."
+        fi
